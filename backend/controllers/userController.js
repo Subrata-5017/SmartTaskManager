@@ -29,7 +29,7 @@ const generateTokenAndSetCookie = (res, userId) => {
 const registerUser = async (req, res) => {
   // Destructure the request body
   const { name, email, password } = req.body;
-
+  console.log("registering user", req.body);
   try {
     // Basic validation
     if (!name || !email || !password) {
@@ -44,10 +44,10 @@ const registerUser = async (req, res) => {
 
     // Create user — password hashing is handled in the model's pre-save hook
     const user = await User.create({ name, email, password });
-
+    console.log("generating token for user", user);
     // Generate token and set it as an HTTP-Only cookie
     generateTokenAndSetCookie(res, user._id);
-
+    console.log("token generated and set as cookie");
     // Respond with the info the frontend needs
     res.status(201).json({
       name: user.name,
