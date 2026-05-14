@@ -12,6 +12,8 @@ require('dotenv').config(); // Load .env variables FIRST
 
 const express    = require('express');
 const cors       = require('cors');
+const rateLimit  = require('express-rate-limit');
+const cookieParser = require('cookie-parser');
 const connectDB  = require('./config/db');
 
 // ── Connect to database ───────────────────────────────────
@@ -29,6 +31,32 @@ app.use(cors({
 
 // Parse incoming JSON request bodies (e.g. req.body.email)
 app.use(express.json());
+app.use(cookieParser());
+
+// ── Rate Limiting ─────────────────────────────────────────
+// Global limiter: 100 requests per 15 minutes per IP
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100,
+  message: { message: 'Too many requests from this IP, please try again after 15 minutes' }
+});
+app.use('/api/', globalLimiter);
+
+// Auth limiter: 10 requests per 15 minutes per IP for login/register
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  message: { message: 'Too many authentication attempts, please try again later' }
+});
+app.use('/api/users', authLimiter);
+
+// Task creation limiter: max 30 task-creates or AI-parses per 15 minutes per IP
+// Covers both manual '+ Add Task' and 'Speak to add Task' flows.
+const taskCreateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30,
+  message: { message: 'Too many tasks created. Please slow down and try again in 15 minutes.' }
+});
 
 // ── API Routes ────────────────────────────────────────────
 
@@ -36,7 +64,10 @@ app.use(express.json());
 app.use('/api/users', require('./routes/userRoutes'));
 
 // Task routes: /api/tasks, /api/tasks/:userId, etc.
+// Apply task-creation limiter only to the two write endpoints
 app.use('/api/tasks', require('./routes/taskRoutes'));
+app.post('/api/tasks',            taskCreateLimiter);
+app.post('/api/tasks/ai-parse',   taskCreateLimiter);
 
 // ── Health Check ──────────────────────────────────────────
 app.get('/', (req, res) => {

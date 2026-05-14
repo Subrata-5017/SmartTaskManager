@@ -33,13 +33,13 @@ export default function RegisterPage() {
       // POST /api/users/register
       const { data } = await api.post('/users/register', { name, email, password });
 
-      // Auto-login: store userId immediately after registration
-      localStorage.setItem('userId',    data.userId);
+      // Auto-login: store user info immediately after registration
       localStorage.setItem('userName',  data.name);
       localStorage.setItem('userEmail', data.email);
 
       navigate('/dashboard');
     } catch (err) {
+      console.log('Registration error:', err);
       setError(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);

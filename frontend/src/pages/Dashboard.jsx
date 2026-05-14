@@ -14,50 +14,81 @@ import TaskList     from '../components/TaskList';
 
 export default function Dashboard() {
   const [tasks,   setTasks]   = useState([]);
-  const [filter,  setFilter]  = useState('all');  // all | pending | completed | overdue
+  const [stats,   setStats]   = useState({ total: 0, completed: 0, pending: 0, overdue: 0 });
+  const [viewMode, setViewMode] = useState('newest'); // newest | priority | pending | completed | overdue
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
 
   const navigate = useNavigate();
 
   // Read stored user info from localStorage
-  const userId    = localStorage.getItem('userId');
   const userName  = localStorage.getItem('userName')  || 'there';
   const userEmail = localStorage.getItem('userEmail') || '';
 
-  // ── Fetch tasks on mount ───────────────────
+  // ── Debounce search ────────────────────────
+  useEffect(() => {
+    const handler = setTimeout(() => setDebouncedSearch(searchQuery), 500);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
+  // ── Reset page on filter/search change ─────
+  useEffect(() => {
+    setPage(1);
+  }, [viewMode, debouncedSearch]);
+
+  // ── Fetch tasks ────────────────────────────
   useEffect(() => {
     loadTasks();
-  }, []);
+  }, [viewMode, debouncedSearch, page]);
 
   const loadTasks = async () => {
     try {
-      setLoading(true);
-      // GET /api/tasks/:userId
-      const { data } = await api.get(`/tasks/${userId}`);
-      setTasks(data);
-    } catch {
-      setError('Could not load tasks. Is the backend running?');
+      if (page === 1) setLoading(true);
+      const sortParam = viewMode === 'priority' ? 'priority' : (viewMode === 'newest' ? 'newest' : viewMode);
+      // GET /api/tasks (userId is extracted from cookie)
+      const { data } = await api.get(`/tasks?sortBy=${sortParam}&search=${debouncedSearch}&page=${page}&limit=15`);
+      
+      if (page === 1) setTasks(data.tasks);
+      else setTasks(prev => [...prev, ...data.tasks]);
+      
+      setStats(data.stats);
+      setHasMore(data.hasMore);
+    } catch (err) {
+      if (err.response?.status === 401) {
+        navigate('/login');
+      } else {
+        setError('Could not load tasks. Is the backend running?');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   // ── Create task ────────────────────────────
-  const handleAddTask = async ({ title, deadline }) => {
-    // POST /api/tasks — include userId in body
-    const { data } = await api.post('/tasks', { userId, title, deadline });
-    // Prepend new task to list (no full reload needed)
-    setTasks(prev => [data, ...prev]);
+  const handleAddTask = async ({ title, deadline, priority }) => {
+    try {
+      await api.post('/tasks', { title, deadline, priority });
+      setPage(1);
+      if (page === 1) loadTasks();
+    } catch (err) {
+      if (err.response?.status === 401) navigate('/login');
+    }
   };
 
   // ── Toggle complete ────────────────────────
   const handleComplete = async (taskId) => {
     try {
-      // PUT /api/tasks/:taskId/complete
       const { data } = await api.put(`/tasks/${taskId}/complete`);
-      // Update only the changed task in state
       setTasks(prev => prev.map(t => t._id === taskId ? data : t));
+      setStats(prev => ({
+        ...prev,
+        completed: data.status === 'completed' ? prev.completed + 1 : prev.completed - 1,
+        pending: data.status === 'completed' ? prev.pending - 1 : prev.pending + 1
+      }));
     } catch {
       alert('Failed to update task.');
     }
@@ -67,37 +98,38 @@ export default function Dashboard() {
   const handleDelete = async (taskId) => {
     if (!confirm('Delete this task? This cannot be undone.')) return;
     try {
-      // DELETE /api/tasks/:taskId
       await api.delete(`/tasks/${taskId}`);
       setTasks(prev => prev.filter(t => t._id !== taskId));
+      setStats(prev => ({ ...prev, total: prev.total - 1 }));
     } catch {
       alert('Failed to delete task.');
     }
   };
 
+  // ── Clear completed tasks ──────────────────
+  const handleClearCompleted = async () => {
+    if (!confirm('Are you sure you want to delete all completed tasks?')) return;
+    try {
+      await api.delete(`/tasks/clear-completed`);
+      setPage(1);
+      if (page === 1) loadTasks();
+    } catch {
+      alert('Failed to clear completed tasks.');
+    }
+  };
+
   // ── Logout ─────────────────────────────────
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await api.post('/users/logout');
+    } catch (e) {
+      // ignore
+    }
     localStorage.clear();
     navigate('/login');
   };
 
-  // ── Compute stats ──────────────────────────
-  const total     = tasks.length;
-  const completed = tasks.filter(t => t.status === 'completed').length;
-  const pending   = tasks.filter(t => t.status === 'pending').length;
-  const overdue   = tasks.filter(t => {
-    if (t.status === 'completed' || !t.deadline) return false;
-    const today = new Date(); today.setHours(0,0,0,0);
-    return new Date(t.deadline) < today;
-  }).length;
-
-  // ── Filter tabs config ─────────────────────
-  const tabs = [
-    { key: 'all',       label: 'All',       count: total },
-    { key: 'pending',   label: 'Pending',   count: pending },
-    { key: 'completed', label: 'Completed', count: completed },
-    { key: 'overdue',   label: 'Overdue',   count: overdue },
-  ];
+  const { total, completed, pending, overdue } = stats;
 
   return (
     <div className="min-h-screen bg-paper">
@@ -137,11 +169,21 @@ export default function Dashboard() {
           <h1 className="text-3xl font-extrabold text-ink">
             Hey, {userName.split(' ')[0]}. 👋
           </h1>
-          <p className="text-stone-400 text-sm mt-1">
-            {pending > 0
-              ? `You have ${pending} pending task${pending !== 1 ? 's' : ''}.`
-              : 'All caught up — nothing pending!'}
-          </p>
+          <div className="flex items-center gap-4 mt-2">
+            <p className="text-stone-400 text-sm">
+              {pending > 0
+                ? `You have ${pending} pending task${pending !== 1 ? 's' : ''}.`
+                : 'All caught up — nothing pending!'}
+            </p>
+            {total > 0 && (
+              <div className="flex-1 max-w-xs h-2 bg-stone-200 rounded-none overflow-hidden" title={`${Math.round((completed / total) * 100)}% Completed`}>
+                <div 
+                  className="h-full bg-emerald-500 transition-all duration-500" 
+                  style={{ width: `${(completed / total) * 100}%` }}
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         {/* ── Stats row ── */}
@@ -197,46 +239,75 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* ── Filter tabs ── */}
-        <div className="flex gap-0 mb-4 border-2 border-ink overflow-hidden">
-          {tabs.map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-wider
-                          transition-colors duration-150 flex items-center justify-center gap-1.5
-                          ${filter === tab.key
-                            ? 'bg-ink text-paper'
-                            : 'bg-white text-ink hover:bg-stone-100'
-                          }
-                          ${tab.key !== 'all' ? 'border-l-2 border-ink' : ''}`}
+        {/* ── Search Bar ── */}
+        <div className="mb-4">
+          <input
+            type="text"
+            placeholder="Search tasks..."
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            className="field w-full text-stone-600 bg-white"
+          />
+        </div>
+
+        {/* ── Controls: Sort/Filter & Clear ── */}
+        <div className="flex flex-col sm:flex-row gap-4 mb-6 items-start sm:items-center justify-between">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <label className="text-xs font-bold uppercase tracking-widest text-stone-400">View:</label>
+            <select
+              value={viewMode}
+              onChange={e => setViewMode(e.target.value)}
+              className="field flex-1 sm:w-48 text-stone-600 bg-white cursor-pointer py-2"
             >
-              {tab.label}
-              <span className={`text-xs font-mono px-1.5 py-0.5 rounded-none
-                                ${filter === tab.key
-                                  ? 'bg-amber-500 text-ink'
-                                  : 'bg-stone-100 text-stone-500'
-                                }`}>
-                {tab.count}
-              </span>
+              <optgroup label="Sort By">
+                <option value="newest">All Tasks (Newest)</option>
+                <option value="priority">All Tasks (Priority)</option>
+              </optgroup>
+              <optgroup label="Filter By">
+                <option value="pending">Pending Tasks</option>
+                <option value="completed">Completed Tasks</option>
+                <option value="overdue">Overdue Tasks</option>
+              </optgroup>
+            </select>
+          </div>
+
+          {completed > 0 && (
+            <button 
+              onClick={handleClearCompleted}
+              className="px-5 py-2 font-semibold text-sm tracking-wide bg-red-600 text-white border-2 border-red-800 shadow-[3px_3px_0px_0px_#991b1b] hover:shadow-[5px_5px_0px_0px_#991b1b] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150 cursor-pointer whitespace-nowrap"
+            >
+              Clear Completed
             </button>
-          ))}
+          )}
         </div>
 
         {/* ── Task list ── */}
-        {loading ? (
+        {loading && page === 1 ? (
           <div className="text-center py-16">
             <div className="inline-block w-8 h-8 border-4 border-amber-500 border-t-transparent
                             rounded-full animate-spin mb-3" />
             <p className="text-stone-400 text-sm font-medium">Loading tasks…</p>
           </div>
         ) : (
-          <TaskList
-            tasks={tasks}
-            filter={filter}
-            onComplete={handleComplete}
-            onDelete={handleDelete}
-          />
+          <>
+            <TaskList
+              tasks={tasks}
+              filter={['pending', 'completed', 'overdue'].includes(viewMode) ? viewMode : 'all'}
+              onComplete={handleComplete}
+              onDelete={handleDelete}
+            />
+            
+            {hasMore && (
+              <div className="mt-8 text-center">
+                <button
+                  onClick={() => setPage(p => p + 1)}
+                  className="px-6 py-3 bg-white border-2 border-ink text-ink font-bold text-sm tracking-widest uppercase hover:bg-stone-50 shadow-[4px_4px_0px_0px_#1a1612] transition-colors"
+                >
+                  {loading ? 'Loading...' : 'Load More Tasks ↓'}
+                </button>
+              </div>
+            )}
+          </>
         )}
 
       </main>

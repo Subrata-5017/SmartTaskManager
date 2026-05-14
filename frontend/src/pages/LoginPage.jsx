@@ -24,14 +24,13 @@ export default function LoginPage() {
       // POST /api/users/login
       const { data } = await api.post('/users/login', { email, password });
 
-      // Store userId and user info in localStorage
-      // The app uses this instead of JWT tokens
-      localStorage.setItem('userId',    data.userId);
+      // Store user info in localStorage
       localStorage.setItem('userName',  data.name);
       localStorage.setItem('userEmail', data.email);
 
       navigate('/dashboard');
     } catch (err) {
+      console.log('Login error:', err); 
       setError(err.response?.data?.message || 'Login failed. Please try again.');
     } finally {
       setLoading(false);

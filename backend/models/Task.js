@@ -33,6 +33,13 @@ const taskSchema = new mongoose.Schema(
       enum:    ['pending', 'completed'],
       default: 'pending',
     },
+
+    // Priority level of the task
+    priority: {
+      type:    String,
+      enum:    ['mid', 'high', 'urgent'],
+      default: 'mid',
+    },
   },
   {
     // createdAt + updatedAt added automatically

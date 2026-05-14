@@ -5,6 +5,21 @@
 // Routes just call these functions.
 
 const User = require('../models/User');
+const jwt = require('jsonwebtoken');
+
+// Helper to generate token and set cookie
+const generateTokenAndSetCookie = (res, userId) => {
+  const token = jwt.sign({ userId }, process.env.JWT_SECRET || 'my_super_secret_key_change_me', {
+    expiresIn: '30d'
+  });
+
+  res.cookie('token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
+  });
+};
 
 // ── POST /api/users/register ───────────────────────────────
 // Creates a new user account.
@@ -28,9 +43,11 @@ const registerUser = async (req, res) => {
     // Create user — password hashing is handled in the model's pre-save hook
     const user = await User.create({ name, email, password });
 
+    // Generate token and set it as an HTTP-Only cookie
+    generateTokenAndSetCookie(res, user._id);
+
     // Respond with the info the frontend needs
     res.status(201).json({
-      userId: user._id,   // Frontend stores this in localStorage
       name:   user.name,
       email:  user.email,
     });
@@ -58,8 +75,8 @@ const loginUser = async (req, res) => {
 
     // Verify user exists AND password is correct
     if (user && (await user.matchPassword(password))) {
+      generateTokenAndSetCookie(res, user._id);
       res.json({
-        userId: user._id,   // The key piece — stored in localStorage
         name:   user.name,
         email:  user.email,
       });
@@ -74,4 +91,14 @@ const loginUser = async (req, res) => {
   }
 };
 
-module.exports = { registerUser, loginUser };
+// ── POST /api/users/logout ──────────────────────────────────
+// Clears the secure cookie.
+const logoutUser = (req, res) => {
+  res.cookie('token', '', {
+    httpOnly: true,
+    expires: new Date(0),
+  });
+  res.json({ message: 'Logged out successfully' });
+};
+
+module.exports = { registerUser, loginUser, logoutUser };

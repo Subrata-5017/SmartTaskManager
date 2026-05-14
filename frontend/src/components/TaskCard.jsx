@@ -29,6 +29,12 @@ export default function TaskCard({ task, onComplete, onDelete }) {
   const overdue   = isOverdue();
   const completed = task.status === 'completed';
 
+  // ── Extract and remove hashtags ───────────
+  const hashtagRegex = /#[\w-]+/g;
+  const rawTitle = task.title || '';
+  const hashtags = rawTitle.match(hashtagRegex) || [];
+  const cleanTitle = rawTitle.replace(hashtagRegex, '').trim() || rawTitle;
+
   return (
     <div
       className={`
@@ -70,11 +76,20 @@ export default function TaskCard({ task, onComplete, onDelete }) {
           <p className={`font-semibold text-sm leading-snug ${
             completed ? 'line-through text-stone-400' : 'text-ink'
           }`}>
-            {task.title}
+            {cleanTitle}
           </p>
 
           {/* Badges row */}
           <div className="flex flex-wrap items-center gap-2 mt-2">
+
+            {/* Hashtags */}
+            {hashtags.map(tag => (
+              <span key={tag} className={`text-xs font-bold tracking-wider px-1.5 py-0.5 ${
+                completed ? 'bg-stone-100 text-stone-300' : 'bg-fuchsia-100 text-fuchsia-700'
+              }`}>
+                {tag}
+              </span>
+            ))}
 
             {/* Overdue badge */}
             {overdue && (
@@ -104,6 +119,19 @@ export default function TaskCard({ task, onComplete, onDelete }) {
                 : 'bg-amber-100 text-amber-700'
             }`}>
               {completed ? 'Done' : 'Pending'}
+            </span>
+
+            {/* Priority badge */}
+            <span className={`text-xs font-bold uppercase tracking-wider px-2 py-0.5 border ${
+              completed
+                ? 'bg-stone-100 text-stone-400 border-transparent'
+                : task.priority === 'urgent'
+                ? 'bg-red-100 text-red-700 border-red-200'
+                : task.priority === 'high'
+                ? 'bg-orange-100 text-orange-700 border-orange-200'
+                : 'bg-sky-100 text-sky-700 border-sky-200'
+            }`}>
+              {task.priority || 'Mid'}
             </span>
           </div>
 

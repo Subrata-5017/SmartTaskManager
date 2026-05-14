@@ -1,203 +1,151 @@
-# 🗂️ Smart Task Manager — MERN Stack (Vite Edition)
+# 🗒️ Smart Task Manager
 
-A full-stack task management app built with **MongoDB · Express · React (Vite) · Node.js** and styled with **Tailwind CSS**.
-
-No JWT tokens — authentication uses a simple userId stored in localStorage.
+A **full-stack, AI-powered task management application** built with the MERN stack. Designed with a clean brutalist/journal aesthetic, it combines intuitive UX with enterprise-grade security and modern AI capabilities.
 
 ---
 
-## 📁 Complete Project Structure
+## ✨ Features
 
-```
-smart-task-manager/
-│
-├── backend/
-│   ├── config/
-│   │   └── db.js                 ← MongoDB connection (Mongoose)
-│   ├── controllers/
-│   │   ├── userController.js     ← Register & login logic
-│   │   └── taskController.js     ← CRUD task logic
-│   ├── models/
-│   │   ├── User.js               ← User schema + bcrypt hashing
-│   │   └── Task.js               ← Task schema
-│   ├── routes/
-│   │   ├── userRoutes.js         ← /api/users endpoints
-│   │   └── taskRoutes.js         ← /api/tasks endpoints
-│   ├── .env.example              ← Environment variable template
-│   ├── package.json
-│   └── server.js                 ← Express app entry point
-│
-└── frontend/
-    ├── public/
-    ├── src/
-    │   ├── components/
-    │   │   ├── AddTaskForm.jsx   ← Create task UI
-    │   │   ├── TaskCard.jsx      ← Individual task card
-    │   │   └── TaskList.jsx      ← Filtered task grid
-    │   ├── pages/
-    │   │   ├── LoginPage.jsx
-    │   │   ├── RegisterPage.jsx
-    │   │   └── Dashboard.jsx     ← Main app page
-    │   ├── utils/
-    │   │   └── api.js            ← Axios instance
-    │   ├── App.jsx               ← Routes + PrivateRoute guard
-    │   ├── index.css             ← Tailwind directives + custom styles
-    │   └── main.jsx              ← React entry point
-    ├── index.html
-    ├── package.json
-    ├── postcss.config.js
-    ├── tailwind.config.js
-    └── vite.config.js
-```
+### 🤖 AI & Voice
+- **Voice-to-Task** — Click *"Speak to add Task"*, say your task naturally (e.g. *"Submit the lab report next Friday, it's urgent"*), and Gemini AI automatically extracts the title, deadline, and priority level.
+- **Natural Language Understanding** — The AI understands relative dates ("tomorrow", "next Monday"), urgency cues ("it's an emergency"), and converts them into structured task data.
+
+### 📋 Task Management
+- **Create, Complete & Delete Tasks** — Full CRUD operations with a clean, minimal UI.
+- **Priority Levels** — Three tiers: `Mid` (default), `High`, and `Urgent`, with visual colour-coded badges.
+- **Deadline Tracking** — Optional deadline picker with smart quick-fill buttons: *Today*, *Tmrw*, *+1W*.
+- **Smart Overdue Detection** — Tasks past their deadline are automatically flagged as Overdue on the server.
+- **Hashtag Categorisation** — Type `#work` or `#personal` in any task title and it renders as a styled badge.
+- **Clear Completed** — Bulk-delete all completed tasks in one click.
+
+### 🔍 Search & Filter
+- **Real-Time Search** — Debounced (500ms) backend search across all your tasks.
+- **Sort & Filter Views** — Sort by Newest, Priority, or filter to Pending / Completed / Overdue tasks.
+
+### 📊 Performance & Pagination
+- **Infinite Scroll Pagination** — Only 15 tasks are loaded at a time. Scroll to the bottom to automatically fetch the next page — no performance degradation even with thousands of tasks.
+- **Server-Side Stats** — Total, Completed, Pending, and Overdue counts are computed on the backend via MongoDB aggregation, ensuring accuracy alongside paginated results.
+- **Animated Progress Bar** — Visual completion bar that updates live as tasks are completed.
+
+### 🔒 Security
+- **Stateless JWT Authentication** — No sessions stored in the database. Tokens are signed and verified cryptographically.
+- **HttpOnly Cookies** — The JWT is stored in a secure, `httpOnly` browser cookie, making it completely inaccessible to JavaScript and immune to XSS attacks.
+- **Rate Limiting** — Three-tier protection using `express-rate-limit`:
+  - **Global**: 100 requests / 15 min per IP
+  - **Auth**: 10 requests / 15 min per IP (brute-force protection)
+  - **Task Creation**: 30 task creates / 15 min per IP
+- **Ownership Validation** — Every task mutation (delete, complete) verifies the requesting user owns the resource.
+- **Password Hashing** — Passwords are hashed with `bcryptjs` before storage; plaintext is never persisted.
 
 ---
 
-## ⚙️ Prerequisites
+## 🛠️ Tech Stack
 
-| Tool     | Min version | Install from              |
-|----------|------------|---------------------------|
-| Node.js  | v18+       | https://nodejs.org        |
-| npm      | v9+        | Comes with Node           |
-| MongoDB  | Any        | https://mongodb.com/atlas |
-| VS Code  | Any        | https://code.visualstudio.com |
+| Layer | Technology |
+|---|---|
+| **Frontend** | React 18, Vite, Tailwind CSS |
+| **Backend** | Node.js, Express.js |
+| **Database** | MongoDB (Mongoose ODM) |
+| **Auth** | JWT (`jsonwebtoken`), `cookie-parser` |
+| **AI** | Google Gemini 2.5 Flash (`@google/genai`) |
+| **Voice** | Web Speech API (browser-native) |
+| **Rate Limiting** | `express-rate-limit` |
+| **Password Security** | `bcryptjs` |
 
 ---
 
-## 🚀 Setup & Run (Step by Step)
+## 🚀 Getting Started
 
-### 1 — Open the project in VS Code
+### Prerequisites
+- Node.js v18+
+- MongoDB (local or Atlas)
+- A free [Google AI Studio API key](https://aistudio.google.com/app/apikey)
 
+### 1. Clone the Repository
+```bash
+git clone https://github.com/your-username/smart-task-manager.git
+cd smart-task-manager
 ```
-File → Open Folder → select the smart-task-manager folder
-```
 
-### 2 — Set up the Backend
-
-Open the **VS Code integrated terminal** (`Ctrl+`` ` or `View → Terminal`):
-
+### 2. Setup the Backend
 ```bash
 cd backend
 npm install
 cp .env.example .env
 ```
 
-Edit `backend/.env`:
-
+Edit `.env` and fill in your values:
 ```env
-# Local MongoDB (if MongoDB is installed on your machine)
 MONGO_URI=mongodb://localhost:27017/smart-task-manager
-
-# OR MongoDB Atlas (free cloud — recommended for beginners)
-# MONGO_URI=mongodb+srv://<user>:<password>@cluster0.xxxxx.mongodb.net/smart-task-manager
-
-PORT=5000
+PORT=5001
+JWT_SECRET=your_super_secret_key_here
+GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
 Start the backend:
-
 ```bash
-npm run dev     # uses nodemon — auto-restarts on file changes
+npm run dev
 ```
 
-You should see:
-```
-🚀 Server running at http://localhost:5000
-✅ MongoDB Connected: localhost
-```
-
-### 3 — Set up the Frontend
-
-Open a **second terminal tab** (click `+` in the terminal panel):
-
+### 3. Setup the Frontend
 ```bash
-cd frontend
+cd ../frontend
 npm install
 npm run dev
 ```
 
-You should see:
+The app will be available at **http://localhost:5173**.
+
+---
+
+## 📁 Project Structure
+
 ```
-  VITE v5.x  ready in 300 ms
-  ➜  Local:   http://localhost:5173/
+smart-task-manager/
+├── backend/
+│   ├── config/
+│   │   └── db.js                  # MongoDB connection
+│   ├── controllers/
+│   │   ├── aiController.js        # Gemini AI parsing logic
+│   │   ├── taskController.js      # Task CRUD + aggregation
+│   │   └── userController.js      # Auth logic (register/login/logout)
+│   ├── middleware/
+│   │   └── authMiddleware.js      # JWT verification via cookie
+│   ├── models/
+│   │   ├── Task.js                # Task schema
+│   │   └── User.js                # User schema (bcrypt hook)
+│   ├── routes/
+│   │   ├── taskRoutes.js          # Protected task endpoints
+│   │   └── userRoutes.js          # Public auth endpoints
+│   └── server.js                  # Entry point, middleware, rate limiting
+│
+└── frontend/
+    └── src/
+        ├── components/
+        │   ├── AddTaskForm.jsx     # Task form with voice AI button
+        │   └── TaskCard.jsx        # Individual task display
+        ├── pages/
+        │   ├── Dashboard.jsx       # Main app view, infinite scroll
+        │   ├── LoginPage.jsx       # Login UI
+        │   └── RegisterPage.jsx    # Registration UI
+        └── utils/
+            └── api.js              # Axios instance (withCredentials)
 ```
 
-### 4 — Open the app
+---
 
-Visit **http://localhost:5173** in your browser.
+## 🔐 Security Model
+
+This application uses a **Stateless JWT + HttpOnly Cookie** security paradigm:
+
+1. On login, the server signs a JWT with your `userId` using `JWT_SECRET`.
+2. The token is sent to the browser as an `httpOnly` cookie — **JavaScript cannot read it**.
+3. The browser automatically attaches the cookie to every subsequent request.
+4. The `authMiddleware` verifies the token's signature on every protected route — **no database lookup required**.
+5. On logout, the server instructs the browser to expire the cookie immediately.
 
 ---
 
-## 🔗 API Reference
+## 📄 License
 
-### User Routes
-
-| Method | Endpoint                | Body                          | Returns              |
-|--------|-------------------------|-------------------------------|----------------------|
-| POST   | `/api/users/register`   | `{name, email, password}`     | `{userId, name, email}` |
-| POST   | `/api/users/login`      | `{email, password}`           | `{userId, name, email}` |
-
-### Task Routes
-
-| Method | Endpoint                        | Body / Params                  | Returns         |
-|--------|---------------------------------|-------------------------------|-----------------|
-| GET    | `/api/tasks/:userId`            | —                             | Array of tasks  |
-| POST   | `/api/tasks`                    | `{userId, title, deadline?}`  | New task object |
-| DELETE | `/api/tasks/:taskId`            | —                             | Success message |
-| PUT    | `/api/tasks/:taskId/complete`   | —                             | Updated task    |
-
----
-
-## 🔐 How Auth Works (No JWT)
-
-1. User registers → server hashes password with bcrypt, saves user, returns `userId`
-2. Frontend stores `userId` in `localStorage`
-3. Every task request includes `userId` in the URL or request body
-4. To "logout", the frontend clears `localStorage`
-
-> **Note for production:** This simple approach is fine for learning. For real apps, use JWT or sessions to prevent other users from guessing userIds.
-
----
-
-## 🛠️ VS Code Recommended Extensions
-
-- **ESLint** — JavaScript error highlighting
-- **Prettier** — Auto-format on save
-- **Tailwind CSS IntelliSense** — Autocomplete for Tailwind classes
-- **MongoDB for VS Code** — Browse your database visually
-- **Thunder Client** — Test API endpoints inside VS Code
-
----
-
-## 🐛 Common Issues
-
-**Backend won't start — "Cannot connect to MongoDB"**
-- Make sure MongoDB is running locally (`mongod` in terminal), OR
-- Use a MongoDB Atlas connection string in `.env`
-
-**Frontend shows blank / API errors**
-- Confirm backend is running on port 5000
-- The Vite proxy in `vite.config.js` handles the `/api` → `localhost:5000` forwarding
-
-**"Port already in use"**
-- Change `PORT=5001` in backend `.env`, and update `proxy.target` in `vite.config.js`
-
-**Tailwind styles not applying**
-- Run `npm install` in the frontend folder
-- Make sure `postcss.config.js` and `tailwind.config.js` are present
-
----
-
-## ✅ Feature Checklist
-
-- [x] User registration with bcrypt password hashing
-- [x] User login returning userId
-- [x] userId stored in localStorage (no JWT)
-- [x] Create tasks with title + optional deadline
-- [x] Delete tasks
-- [x] Toggle task completion (pending ↔ completed)
-- [x] View all tasks for a user
-- [x] Overdue task detection + red highlighting
-- [x] Dashboard stats: total / completed / pending / overdue
-- [x] Filter tabs: All / Pending / Completed / Overdue
-- [x] Responsive layout with Tailwind CSS
-- [x] Protected dashboard route (redirects to login if not authenticated)
+MIT — Free to use and modify.
