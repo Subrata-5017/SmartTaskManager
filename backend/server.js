@@ -28,6 +28,7 @@ app.use(cors({
   origin: [
     "http://localhost:5173",
     "https://smart-task-manager-seven-zeta.vercel.app",
+    "http://localhost:4173",
   ],
   credentials: true,
 }));
