@@ -13,13 +13,15 @@ const generateTokenAndSetCookie = (res, userId) => {
     expiresIn: '30d'
   });
 
+  const isProduction = process.env.NODE_ENV === 'production';
+
   res.cookie('token', token, {
     httpOnly: true,
-    // Must be true for cross-site cookies to work
-    secure: true,
-    // 'none' is REQUIRED for cross-site (Vercel -> Render)
-    sameSite: 'none',
-    maxAge: 30 * 24 * 60 * 60 * 1000
+    // In production (Vercel → Render): cross-site HTTPS requires secure+sameSite:none
+    // In development (localhost HTTP): secure must be false or browser rejects the cookie
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax',
+    maxAge: 30 * 24 * 60 * 60 * 1000 // 30 days
   });
 };
 

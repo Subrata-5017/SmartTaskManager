@@ -8,10 +8,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 
 export default function LoginPage() {
-  const [email,    setEmail]    = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error,    setError]    = useState('');
-  const [loading,  setLoading]  = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
 
@@ -23,14 +23,14 @@ export default function LoginPage() {
     try {
       // POST /api/users/login
       const { data } = await api.post('/users/login', { email, password });
-
+      console.log("DAta : ", data);
       // Store user info in localStorage
-      localStorage.setItem('userName',  data.name);
+      localStorage.setItem('userName', data.name);
       localStorage.setItem('userEmail', data.email);
 
       navigate('/dashboard');
     } catch (err) {
-      console.log('Login error:', err); 
+      console.log('Login error:', err);
       setError(err.response?.data?.message || 'Login failed. Please try again.');
     } finally {
       setLoading(false);

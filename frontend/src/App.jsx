@@ -7,11 +7,12 @@ import RegisterPage from './pages/RegisterPage';
 import Dashboard    from './pages/Dashboard';
 
 // ── PrivateRoute ──────────────────────────────
-// Checks if userId is in localStorage.
+// Checks if userName is in localStorage (set on login/register).
+// The actual auth is enforced by the httpOnly JWT cookie on every API call.
 // If not, redirects to /login.
 const PrivateRoute = ({ children }) => {
-  const userId = localStorage.getItem('userId');
-  return userId ? children : <Navigate to="/login" replace />;
+  const isLoggedIn = localStorage.getItem('userName');
+  return isLoggedIn ? children : <Navigate to="/login" replace />;
 };
 
 export default function App() {

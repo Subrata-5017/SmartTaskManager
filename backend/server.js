@@ -49,7 +49,7 @@ app.use('/api/', globalLimiter);
 // Auth limiter: 10 requests per 15 minutes per IP for login/register
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10,
+  max: 15,
   message: { message: 'Too many authentication attempts, please try again later' }
 });
 app.use('/api/users', authLimiter);

@@ -8,25 +8,25 @@
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api          from '../utils/api';
-import AddTaskForm  from '../components/AddTaskForm';
-import TaskList     from '../components/TaskList';
+import api from '../utils/api';
+import AddTaskForm from '../components/AddTaskForm';
+import TaskList from '../components/TaskList';
 
 export default function Dashboard() {
-  const [tasks,   setTasks]   = useState([]);
-  const [stats,   setStats]   = useState({ total: 0, completed: 0, pending: 0, overdue: 0 });
+  const [tasks, setTasks] = useState([]);
+  const [stats, setStats] = useState({ total: 0, completed: 0, pending: 0, overdue: 0 });
   const [viewMode, setViewMode] = useState('newest'); // newest | priority | pending | completed | overdue
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error,   setError]   = useState('');
+  const [error, setError] = useState('');
 
   const navigate = useNavigate();
 
   // Read stored user info from localStorage
-  const userName  = localStorage.getItem('userName')  || 'there';
+  const userName = localStorage.getItem('userName') || 'null';
   const userEmail = localStorage.getItem('userEmail') || '';
 
   // ── Debounce search ────────────────────────
@@ -51,13 +51,14 @@ export default function Dashboard() {
       const sortParam = viewMode === 'priority' ? 'priority' : (viewMode === 'newest' ? 'newest' : viewMode);
       // GET /api/tasks (userId is extracted from cookie)
       const { data } = await api.get(`/tasks?sortBy=${sortParam}&search=${debouncedSearch}&page=${page}&limit=15`);
-      
+
       if (page === 1) setTasks(data.tasks);
       else setTasks(prev => [...prev, ...data.tasks]);
-      
+
       setStats(data.stats);
       setHasMore(data.hasMore);
     } catch (err) {
+      console.log("Error in dashboard 1.: ", err);
       if (err.response?.status === 401) {
         navigate('/login');
       } else {
@@ -75,6 +76,7 @@ export default function Dashboard() {
       setPage(1);
       if (page === 1) loadTasks();
     } catch (err) {
+      console.log("Error in dashboard 2: ", err);
       if (err.response?.status === 401) navigate('/login');
     }
   };
@@ -89,7 +91,8 @@ export default function Dashboard() {
         completed: data.status === 'completed' ? prev.completed + 1 : prev.completed - 1,
         pending: data.status === 'completed' ? prev.pending - 1 : prev.pending + 1
       }));
-    } catch {
+    } catch (err) {
+      console.log("Error in dashboard 3: ", err);
       alert('Failed to update task.');
     }
   };
@@ -101,7 +104,8 @@ export default function Dashboard() {
       await api.delete(`/tasks/${taskId}`);
       setTasks(prev => prev.filter(t => t._id !== taskId));
       setStats(prev => ({ ...prev, total: prev.total - 1 }));
-    } catch {
+    } catch (err) {
+      console.log("Error in dashboard 4: ", err);
       alert('Failed to delete task.');
     }
   };
@@ -113,7 +117,8 @@ export default function Dashboard() {
       await api.delete(`/tasks/clear-completed`);
       setPage(1);
       if (page === 1) loadTasks();
-    } catch {
+    } catch (err) {
+      console.log("Error in dashboard 5: ", err);
       alert('Failed to clear completed tasks.');
     }
   };
@@ -122,7 +127,8 @@ export default function Dashboard() {
   const handleLogout = async () => {
     try {
       await api.post('/users/logout');
-    } catch (e) {
+    } catch (err) {
+      console.log("Error in dashboard 6: ", err);
       // ignore
     }
     localStorage.clear();
@@ -177,8 +183,8 @@ export default function Dashboard() {
             </p>
             {total > 0 && (
               <div className="flex-1 max-w-xs h-2 bg-stone-200 rounded-none overflow-hidden" title={`${Math.round((completed / total) * 100)}% Completed`}>
-                <div 
-                  className="h-full bg-emerald-500 transition-all duration-500" 
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-500"
                   style={{ width: `${(completed / total) * 100}%` }}
                 />
               </div>
@@ -189,11 +195,13 @@ export default function Dashboard() {
         {/* ── Stats row ── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
           {[
-            { label: 'Total',     value: total,     accent: 'border-ink' },
+            { label: 'Total', value: total, accent: 'border-ink' },
             { label: 'Completed', value: completed, accent: 'border-emerald-500' },
-            { label: 'Pending',   value: pending,   accent: 'border-amber-500' },
-            { label: 'Overdue',   value: overdue,   accent: 'border-red-500',
-              highlight: overdue > 0 },
+            { label: 'Pending', value: pending, accent: 'border-amber-500' },
+            {
+              label: 'Overdue', value: overdue, accent: 'border-red-500',
+              highlight: overdue > 0
+            },
           ].map(s => (
             <div
               key={s.label}
@@ -201,9 +209,8 @@ export default function Dashboard() {
                           shadow-[3px_3px_0px_0px_#1a1612]
                           ${s.highlight ? 'bg-red-50' : ''}`}
             >
-              <p className={`text-3xl font-extrabold ${
-                s.highlight ? 'text-red-600' : 'text-ink'
-              }`}>
+              <p className={`text-3xl font-extrabold ${s.highlight ? 'text-red-600' : 'text-ink'
+                }`}>
                 {s.value}
               </p>
               <p className="text-xs font-bold uppercase tracking-widest text-stone-400 mt-1">
@@ -272,7 +279,7 @@ export default function Dashboard() {
           </div>
 
           {completed > 0 && (
-            <button 
+            <button
               onClick={handleClearCompleted}
               className="px-5 py-2 font-semibold text-sm tracking-wide bg-red-600 text-white border-2 border-red-800 shadow-[3px_3px_0px_0px_#991b1b] hover:shadow-[5px_5px_0px_0px_#991b1b] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150 cursor-pointer whitespace-nowrap"
             >
@@ -296,7 +303,7 @@ export default function Dashboard() {
               onComplete={handleComplete}
               onDelete={handleDelete}
             />
-            
+
             {hasMore && (
               <div className="mt-8 text-center">
                 <button

@@ -10,8 +10,8 @@ const protect = async (req, res, next) => {
     }
 
     // Verify token cryptographic signature
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'my_super_secret_key_change_me');
-    
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
     // Attach the secure userId to the request
     req.userId = decoded.userId;
     next();
