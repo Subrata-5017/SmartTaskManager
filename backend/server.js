@@ -10,11 +10,11 @@
 
 require('dotenv').config(); // Load .env variables FIRST
 
-const express    = require('express');
-const cors       = require('cors');
-const rateLimit  = require('express-rate-limit');
+const express = require('express');
+const cors = require('cors');
+const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-const connectDB  = require('./config/db');
+const connectDB = require('./config/db');
 
 // ── Connect to database ───────────────────────────────────
 connectDB();
@@ -25,7 +25,10 @@ const app = express();
 
 // Allow our React frontend (port 5173 with Vite) to make API calls here
 app.use(cors({
-  origin: 'http://localhost:5173',
+  origin: [
+    "http://localhost:5173",
+    "https://smart-task-manager-seven-zeta.vercel.app",
+  ],
   credentials: true,
 }));
 
@@ -66,8 +69,8 @@ app.use('/api/users', require('./routes/userRoutes'));
 // Task routes: /api/tasks, /api/tasks/:userId, etc.
 // Apply task-creation limiter only to the two write endpoints
 app.use('/api/tasks', require('./routes/taskRoutes'));
-app.post('/api/tasks',            taskCreateLimiter);
-app.post('/api/tasks/ai-parse',   taskCreateLimiter);
+app.post('/api/tasks', taskCreateLimiter);
+app.post('/api/tasks/ai-parse', taskCreateLimiter);
 
 // ── Health Check ──────────────────────────────────────────
 app.get('/', (req, res) => {
