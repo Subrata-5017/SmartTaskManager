@@ -26,6 +26,7 @@ const app = express();
 // Allow our React frontend (port 5173 with Vite) to make API calls here
 app.use(cors({
   origin: [
+    "https://smart-task-manager-subrata-5017s-projects.vercel.app/",
     "http://localhost:5173",
     "https://smart-task-manager-seven-zeta.vercel.app",
     "http://localhost:4173",
